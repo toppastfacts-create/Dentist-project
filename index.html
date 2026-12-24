@@ -1,139 +1,17 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fern Dental | Book a visit</title>
-<style>
-:root{color-scheme:light;--ink:#163e34;--paper:#faf9f3;--line:#c7d1c4;--green:#235943}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-header,main{max-width:1080px;margin:auto;padding:22px 5%}
-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}
-.brand{font: bold 26px Georgia,serif}.brand span{color:#568752}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #aa6912;outline-offset:3px}
-nav button,.minor{background:none;border:0;padding:8px;color:var(--green);text-decoration:underline;text-underline-offset:4px}
-.hero{margin:18px 0 28px;background:#e5ecd9;border-radius:18px;position:relative;overflow:hidden;padding:32px}
-.hero:after{content:"";position:absolute;right:-40px;top:-105px;width:270px;height:270px;border:22px double #95ad80;border-radius:50%;opacity:.46;pointer-events:none}
-h1,h2,h3{font-family:Georgia,serif;font-weight:normal;margin:0}
-h1{font-size:clamp(38px,6vw,64px);line-height:1.07;letter-spacing:-.045em}
-.hero p{margin:12px 0 0}.hero>*{position:relative;z-index:1}
-.layout{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;align-items:start}
-form,aside,.visit{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}
-h2{font-size:28px;margin-bottom:16px}
-label,legend{display:block;font-weight:650;font-size:14px;margin-bottom:5px}
-select,input{width:100%;background:white;border:1px solid #99aa9b;border-radius:8px;padding:10px}
-.row,.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row,fieldset{margin:16px 0}
-fieldset{border:0;padding:0;min-width:0}.slots{grid-template-columns:repeat(3,1fr);gap:8px}
-.slots button{background:#fafbf6;border:1px solid var(--line);padding:9px 2px;border-radius:8px}
-.slots [aria-pressed=true],.primary{background:var(--green);color:white}.slots :disabled{opacity:.4;text-decoration:line-through;cursor:default}
-.primary{width:100%;border:0;border-radius:9px;padding:13px;font-weight:650;margin-top:18px}
-aside{background:#f0f3e9}.detail{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.detail b{text-align:right}
-.note{font-size:14px;color:#526857}.visit{margin:12px 0}.visit p{margin:5px 0}.visit h3{font-size:24px}
-#notice:not(:empty){padding:12px 16px;background:#e5ecd9;border-radius:8px;margin-bottom:16px}
-@media(max-width:700px){.layout{grid-template-columns:1fr}.hero{padding:24px}.hero:after{right:-190px}.brand{font-size:22px}form,aside{padding:18px}.row{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-<header><div class="brand"><span>✳</span> Fern Dental</div><nav><button id="switchView">My appointments</button></nav></header>
-<main>
-<section class="hero"><h1 id="title">Book a visit.</h1><p id="intro">Choose your care, find a time, and reserve your visit.</p></section>
-<div role="status" id="notice"></div>
-<section id="booking" class="layout">
-<form id="form"><h2>Appointment details</h2>
-<label for="service">Service</label><select id="service"><option>Routine checkup</option><option>Dental cleaning</option><option>Consultation</option></select>
-<div class="row"><div><label for="dentist">Dentist</label><select id="dentist"><option>Dr. Maya Chen</option><option>Dr. Alex Rivera</option></select></div>
-<div><label for="day">Visit date</label><input type="date" id="day" required></div></div>
-<fieldset><legend>Available times</legend><div class="slots" id="slots"></div></fieldset>
-<label for="patient">First name or nickname</label><input id="patient" placeholder="e.g. Jamie" required maxlength="50" pattern=".*\S.*" autocomplete="off">
-<button class="primary">Confirm booking</button></form>
-<aside><h2>Your visit</h2><div id="summary"></div><p class="note">Demo clinic · Use a fictional name. Appointments are saved in this browser.</p></aside>
-</section>
-<section id="appointments" hidden></section>
-</main>
-<script>
-"use strict";
-const el = id => document.getElementById(id);
-const durations = {"Routine checkup":30,"Dental cleaning":45,"Consultation":20};
-const times = ["09:00","10:00","11:00","13:00","14:00","15:00"];
-const key = "fern-dental-visits-v1";
-let selected = "";
-let managing = false;
-function dateKey(date) {
-  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
-}
-function prettyDate(day) {
-  return day ? new Date(day+"T12:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric",year:"numeric"}) : "Choose a date";
-}
-function readVisits() { return JSON.parse(localStorage.getItem(key) || "[]"); }
-function writeVisits(visits) { localStorage.setItem(key,JSON.stringify(visits)); }
-function message(value) { el("notice").textContent = value; }
-function make(tag,value) {
-  const node = document.createElement(tag);
-  node.textContent = value;
-  return node;
-}
-function available(time,visits) {
-  const day = el("day").value, dentist = el("dentist").value;
-  return new Date(day+"T"+time) > new Date() && !visits.some(v => v.day===day && v.dentist===dentist && v.time===time);
-}
-function refresh() {
-  const visits = readVisits();
-  el("day").min = dateKey(new Date());
-  if (!available(selected,visits)) selected = "";
-  el("slots").replaceChildren(...times.map(time => {
-    const button = make("button",time);
-    button.type = "button";
-    button.disabled = !available(time,visits);
-    button.setAttribute("aria-pressed",String(time===selected));
-    button.onclick = () => { selected=time; message(""); refresh(); el("slots").children[times.indexOf(time)].focus(); };
-    return button;
-  }));
-  const service = el("service").value;
-  const details = {Service:service,Dentist:el("dentist").value,Date:prettyDate(el("day").value),Time:selected || "Choose a time",Duration:durations[service]+" min"};
-  el("summary").replaceChildren(...Object.entries(details).map(([label,value]) => {
-    const row = make("div",""); row.className="detail"; row.append(make("span",label),make("b",value)); return row;
-  }));
-}
-function show(manage) {
-  managing = manage;
-  el("booking").hidden = manage;
-  el("booking").style.display = manage ? "none" : "";
-  el("appointments").hidden = !manage;
-  el("title").textContent = manage ? "My appointments." : "Book a visit.";
-  el("intro").textContent = manage ? "Review the visits saved in this browser." : "Choose your care, find a time, and reserve your visit.";
-  el("switchView").textContent = manage ? "Book a visit" : "My appointments";
-  if (!manage) { refresh(); return; }
-  const list = el("appointments");
-  list.replaceChildren();
-  const visits = readVisits().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
-  if (!visits.length) list.append(make("p","No appointments yet. Choose “Book a visit” to reserve a time."));
-  for (const visit of visits) {
-    const card = make("article",""); card.className="visit";
-    const cancel = make("button","Cancel appointment"); cancel.className="minor";
-    cancel.onclick = () => {
-      if (!confirm("Cancel this visit and release the time slot?")) return;
-      writeVisits(readVisits().filter(v=>v.id!==visit.id));
-      show(true); message("Appointment cancelled.");
-    };
-    card.append(make("h3",visit.service),make("p",prettyDate(visit.day)+" · "+visit.time+" · "+durations[visit.service]+" min"),make("p",visit.patient+" with "+visit.dentist),cancel);
-    list.append(card);
-  }
-}
-el("form").onsubmit = event => {
-  event.preventDefault();
-  const visits = readVisits();
-  if (!selected || !available(selected,visits)) { refresh(); message("Choose an available time to continue."); return; }
-  visits.push({id:crypto.randomUUID(),service:el("service").value,dentist:el("dentist").value,day:el("day").value,time:selected,patient:el("patient").value.trim()});
-  writeVisits(visits); selected=""; el("patient").value=""; show(true); message("Your demo appointment is booked.");
-};
-for (const id of ["day","service","dentist"]) el(id).onchange = () => { message(""); refresh(); };
-el("switchView").onclick = () => { message(""); show(!managing); };
-window.addEventListener("storage",e => { if (e.key===key || e.key===null) show(managing); });
-const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
-el("day").value = dateKey(tomorrow);
-refresh();
-</script>
-</body>
-</html>
+<html lang="hy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Ֆեռն Դենթալ · Առցանց գրանցում</title><link rel="stylesheet" href="clinic.css"></head>
+<body><header><a class="brand" href="#book">❧ Ֆեռն Դենթալ</a><nav><a href="#book">Գրանցում</a><a href="#mine">Իմ այցերը</a><a href="#help">Օգնական</a></nav></header>
+<main><div id="notice" role="status" aria-live="polite"></div>
+<section id="book"><div class="hero"><h1>Ամրագրեք ձեր այցը</h1><p>Ընտրեք ծառայությունն ու բժշկին՝ հասանելի ժամերը տեսնելու համար։</p></div>
+<p id="news"></p><div class="grid"><form id="booking" novalidate><h2 id="mode">Այցի տվյալներ</h2>
+<label>Ծառայություն<select id="service"></select></label><label>Բժիշկ<select id="dentist"></select></label>
+<label>Այցի ամսաթիվ<input id="day" type="date"></label><small>Ժամերը նշված են Երևանի ժամանակով։</small>
+<fieldset><legend>Հասանելի ժամեր</legend><p id="load" role="status"></p><div id="slots"></div></fieldset>
+<div id="contact"><label>Անուն<input id="patient" maxlength="70" autocomplete="given-name"></label><label>Հեռախոսահամար<input id="phone" type="tel" autocomplete="tel" maxlength="22"></label></div>
+<button class="primary" id="save" disabled>Ամրագրել այցը</button><button id="stopMove" type="button" hidden>Դադարեցնել տեղափոխումը</button></form>
+<aside><h2>Մինչև այցը</h2><p id="advice"></p><p id="duration"></p><hr><h2>Հետզանգ</h2><p>Հարմար ժամ չե՞ք գտել։ Թողեք ձեր համարը, և կլինիկան կկապվի ձեզ հետ։</p><form id="wait" novalidate><label>Հեռախոսահամար<input type="tel" id="waitPhone" maxlength="22"></label><button>Խնդրել հետզանգ</button></form></aside></div></section>
+<section id="mine" hidden><h1>Իմ այցերը</h1><div id="visits"></div><h2>Իմ նվերները</h2><p>Հաշվարկվում են կլինիկայի հաստատած, ավարտված այցերը։</p><div id="rewards"></div>
+<details><summary>Իմ մուտքի բանալին</summary><p>Այս անձնական բանալին բացում է ձեր այցերը։ Պահեք այն ապահով տեղում՝ այլ սարքից մուտք գործելու համար։</p><button id="reveal">Ցույց տալ իմ բանալին</button><output id="key"></output><label>Այլ սարքից պահպանված բանալի<input type="password" id="restore" autocomplete="off"></label><button id="recover">Բացել իմ այցերը</button><button id="logout">Անջատել այս սարքը</button></details></section>
+<section id="help" hidden><h1>Այցի օգնական</h1><p>Հարցրեք ազատ ժամերի, նախապատրաստման կամ կլինիկայի աշխատանքի մասին։</p><form id="ask" novalidate><label>Ձեր հարցը<input id="question" maxlength="240"></label><button>Պատասխանել</button></form><p id="answer" role="status"></p><div id="faq"></div></section>
+<section id="staff" hidden><h1>Կլինիկայի աշխատասենյակ</h1><form id="staffForm" novalidate><label>Աշխատակցի մուտքի բանալի<input id="staffKey" type="password" autocomplete="off"></label><label>Ամսաթիվ<input id="staffDay" type="date"></label><button>Ցույց տալ ցուցակը</button></form><div id="staffList"></div></section>
+</main><footer>Ֆեռն Դենթալ · <a href="#staff">Աշխատակիցների մուտք</a></footer><script src="endpoint.js"></script><script type="module" src="clinic.mjs"></script></body></html>
