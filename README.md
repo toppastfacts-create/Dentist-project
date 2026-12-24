@@ -1,11 +1,15 @@
-# Fern Dental
+# Fern Dental · Ֆեռն Դենթալ
 
-A small dentist booking demo built with HTML, CSS, and JavaScript. Open index.html in a modern browser. No installation or server is required.
+Armenian-language clinic booking and reception, backed by Cloudflare D1. This branch is the upgrade candidate. The existing Pages demo remains available until the clinic backend is connected.
 
-## Try it
-1. Select a service, dentist, date, and time. Watch the visit summary update.
-2. Enter a fictional nickname and confirm your booking.
-3. Return to the same dentist and date. The reserved time is unavailable.
-4. Open My appointments and cancel the visit to release its time slot.
+- Patients can reserve, reschedule, cancel, recover their visit history on another device and see rewards.
+- The clinic edits availability and Armenian FAQ content in a private Google Sheet. Reception confirms completed visits, records child attendance, and handles callbacks.
+- All booking writes revalidate the active schedule in SQLite. Visits and callback contacts stay in the database. The assistant runs entirely on deterministic rules.
 
-The demo uses six hourly appointment slots per dentist per day. All services fit within one slot. Visits persist in local browser storage. This prototype is for sample data and does not connect to a clinic or synchronize bookings between devices.
+[Deployment and operations](SETUP.md) · [Աղյուսակի ուղեցույց կլինիկայի համար](DENTIST-GUIDE.md)
+
+Run the database and authorization tests with Node 24.10 or newer:
+
+    node --test clinic.test.mjs
+
+The clinic phone starts empty. Preview mode is for fictional data. The Pages URL becomes the database-backed app after configuring the Worker endpoint and promoting this branch.

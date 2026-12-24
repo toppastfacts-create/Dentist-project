@@ -1,0 +1,9 @@
+{
+  "name": "fern-dental-clinic",
+  "main": "entry.mjs",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "vars": {"SITE_ORIGIN": "https://toppastfacts-create.github.io", "CLINIC_MODE":"preview"},
+  "d1_databases": [{"binding": "DB", "database_name": "fern-clinic", "database_id": "REPLACE_WITH_D1_DATABASE_ID"}],
+  "ratelimits": [{"name":"LIMIT","namespace_id":"1001","simple":{"limit":20,"period":60}}]
+}
