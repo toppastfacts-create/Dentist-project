@@ -1,15 +1,10 @@
-# Fern Dental · Ֆեռն Դենթալ
+# Fern Dental clinic preview
 
-Armenian-language clinic booking and reception, backed by Cloudflare D1. This branch is the upgrade candidate. The existing Pages demo remains available until the clinic backend is connected.
+The Russian patient and staff interfaces run on Cloudflare Workers with D1. Deploy from this branch with Wrangler using `wrangler deploy --config wrangler.jsonc`. This configuration targets the existing preview database. Keep staff credentials, pairing images and sheet credentials private. Use fictional patient details.
 
-- Patients can reserve, reschedule, cancel, recover their visit history on another device and see rewards.
-- The clinic edits availability and Armenian FAQ content in a private Google Sheet. Reception confirms completed visits, records child attendance, and handles callbacks.
-- All booking writes revalidate the active schedule in SQLite. Visits and callback contacts stay in the database. The assistant runs entirely on deterministic rules.
-
-[Deployment and operations](SETUP.md) · [Աղյուսակի ուղեցույց կլինիկայի համար](DENTIST-GUIDE.md)
-
-Run the database and authorization tests with Node 24.10 or newer:
-
-    node --test clinic.test.mjs
-
-The clinic phone starts empty. Preview mode is for fictional data. The Pages URL becomes the database-backed app after configuring the Worker endpoint and promoting this branch.
+- Patient booking: https://fern-dental-booking-preview.toppastfacts.workers.dev/
+- Staff dashboard: https://fern-dental-booking-preview.toppastfacts.workers.dev/admin
+- The deployable client is in public/. The Worker is in worker.mjs. Run node --test clinic.test.mjs to verify the database rules.
+- Patients create a personal card, save its recovery key and use it for later bookings. Refreshing closes the card. Close it before handing a device to anyone. Older saved keys still access their original records. Staff must review mixed legacy profiles individually.
+- Scan a patient QR on a paired staff phone to check appointment status and confirmed bonus counts. Pair a staff phone privately using issue-phone.py. Tickets expire after 30 minutes and work once. The staff session lasts 30 days.
+- The private sheet uses an installable edit trigger and five-minute retry. Keep its existing tab names and IDs. Enter custom display text in Russian. The visible booking page refreshes availability every five seconds.

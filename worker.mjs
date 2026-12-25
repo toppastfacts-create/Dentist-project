@@ -2,7 +2,7 @@
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const slug = v => typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v);
-const hy = v => typeof v === 'string' && /[Ա-Ֆա-ֆ]/.test(v) && !/[a-z]/i.test(v) && v.length <= 650;
+const hy = v => typeof v === 'string' && /[\u0531-\u0586\u0400-\u04ff]/u.test(v) && !/[a-z]/i.test(v) && v.length <= 650;
 const int = (v,min,max) => Number.isInteger(v) && v>=min && v<=max;
 function fail(status,code) { throw Object.assign(new Error(code),{status,code}); }
 function need(ok) { if(!ok) fail(400,'invalid'); }
@@ -59,9 +59,27 @@ async function route(req,env,url) {
  const post=method==='POST';
  if(method!=='GET'&&!post) fail(405,'invalid');
  let actor;
- if(path==='/sync' && (!env.SYNC_SECRET || token!==env.SYNC_SECRET)) fail(403,'access');
+ if(path==='/sync' && (!env.SYNC_FINGERPRINT || (await hash(token))!==env.SYNC_FINGERPRINT)) fail(403,'access');
+ const sessions = 'fern_staff';
+ const device = (req.headers.get('Cookie') || '').match(/(?:^|; *)fern_staff=([a-f0-9]{64})(?:;|$)/)?.[1];
+ const cookie = (value,age)=>sessions+'='+value+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age;
+ if(path==='/pair-phone' && post){
+   if(!/^[a-f0-9]{64}$/.test(token))fail(403,'access');
+   const fresh=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+   const row=await query("UPDATE staff_devices SET digest=?,kind='session',expires=unixepoch()+2592000 WHERE digest=? AND kind='ticket' AND expires>unixepoch() RETURNING actor",await hash(fresh),await hash(token)).first();
+   if(!row)fail(403,'access');
+   return new Response(null,{status:204,headers:{'Set-Cookie':cookie(fresh,2592000),'Cache-Control':'no-store'}});
+ }
+ if(path==='/unpair-phone' && post){
+   if(device)await query("DELETE FROM staff_devices WHERE digest=?",await hash(device)).run();
+   return new Response(null,{status:204,headers:{'Set-Cookie':cookie('',0),'Cache-Control':'no-store'}});
+ }
  if(path.startsWith('/staff/')) {
    actor=Object.entries(JSON.parse(env.STAFF_KEYS||'{}')).find(([id,key])=>id && token.length>=32 && token===key)?.[0];
+   if(!actor && device){
+     const row=await query("SELECT actor FROM staff_devices WHERE digest=? AND kind='session' AND expires>unixepoch()",await hash(device)).first();
+     if(row && Object.hasOwn(JSON.parse(env.STAFF_KEYS||'{}'),row.actor))actor=row.actor;
+   }
    if(!actor) fail(403,'access');
  }
  if(post && path!=='/sync' && !(await env.LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'local'})).success) fail(429,'busy');
@@ -85,6 +103,10 @@ async function route(req,env,url) {
  if(path==='/config' && !post) {
    const c=await db.prepare('SELECT data FROM config WHERE id=1').first(); if(!c) fail(503,'setup');
    return {...JSON.parse(c.data),today:dateNow(),preview:env.CLINIC_MODE!=='live'};
+ }
+ if(path==='/staff/card' && !post){
+   const ref=url.searchParams.get('ref');need(/^[a-f0-9]{64}$/.test(ref||''));
+   return {visits:await rows('SELECT day,start,service_label,dentist_label,status FROM visits WHERE owner=? ORDER BY day DESC,start LIMIT 100',ref),loyalty:await query(loyaltySQL,ref,dateNow()).first()};
  }
  if(path==='/staff/day' && !post) {
    const day=url.searchParams.get('day'); need(validDay(day));
@@ -152,6 +174,6 @@ export default {async fetch(req,env) {
  if(origin && origin!==env.SITE_ORIGIN) return new Response(null,{status:403,headers});
  if(origin) Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'});
  if(req.method==='OPTIONS') return new Response(null,{status:204,headers});
- try{return Response.json(await route(req,env,new URL(req.url)),{headers});}
+ try{const result=await route(req,env,new URL(req.url));return result instanceof Response?result:Response.json(result,{headers});}
  catch(e){const conflict=String(e.message).includes('slot_conflict'); return Response.json({code:conflict?'unavailable':e.code||'offline'},{headers,status:conflict?409:e.status||503});}
 }};

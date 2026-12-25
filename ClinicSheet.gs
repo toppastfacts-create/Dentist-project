@@ -28,7 +28,12 @@ function install(){
  const handlers=ScriptApp.getProjectTriggers().map(t=>t.getHandlerFunction());
  if(!handlers.includes('syncEdit')) ScriptApp.newTrigger('syncEdit').forSpreadsheet(ss).onEdit().create();
  if(!handlers.includes('syncNow')) ScriptApp.newTrigger('syncNow').timeBased().everyMinutes(5).create();
- onOpen();
+ const props=PropertiesService.getScriptProperties();
+ let key=props.getProperty('SYNC_SECRET');
+ if(!key){key=Utilities.getUuid()+Utilities.getUuid();props.setProperty('SYNC_SECRET',key);}
+ const fingerprint=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
+ ss.getSheetByName('Վիճակ').getRange('B2').setValue(fingerprint);
+ onOpen();syncNow();
 }
 function syncEdit(e){if(Object.keys(tabs).includes(e.range.getSheet().getName()) && e.range.getSheet().getName()!=='Վիճակ')syncNow();}
 function syncNow(){
@@ -45,7 +50,7 @@ function syncNow(){
     services:rows('Ծառայություններ').map(([id,name,m,b,advice])=>({id,name,minutes:number(m),buffer:number(b),advice})),
     shifts:rows('Ժամեր').map(([dentist,n,s,e])=>{const day=number(n);if(day<1||day>7)throw Error();return {dentist,weekday:day%7,start:minute(s),end:minute(e)};}),
     blocks:rows('Փակումներ').map(([dentist,day,s,e])=>({dentist,day,start:minute(s),end:minute(e)})),
-    announcements:rows('Լուրեր').map(r=>r[0]),faq:rows('Հարցեր').map(([question,answer])=>({question,answer})),phone:(rows('Կապ')[0]||[])[0]||''
+    announcements:rows('Լուրեր').map(r=>r[0]),faq:rows('Հարցեր').map(([question,answer])=>({question,answer})),phone:''
    };
    const body=JSON.stringify(config), sig=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,body,Utilities.Charset.UTF_8));
    if(sig===p.getProperty('LAST_OK'))return;

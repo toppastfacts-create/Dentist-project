@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Fern Dental · Онлайн-запись</title><link rel="stylesheet" href="clinic.css"></head>
+<body><header><a class="brand" href="#book">❧ Fern Dental</a><nav><a href="#book">Запись</a><a href="#mine">Мои визиты</a><a href="#help">Помощник</a></nav></header>
+<main><div id="notice" role="status" aria-live="polite"></div>
+<section id="access"><h1>Личный кабинет пациента</h1><p>Для записи создайте свою карту или откройте существующую личным ключом.</p><button id="newCard">Создать личную карту</button><label>Мой личный ключ<input type="password" id="loginKey" autocomplete="off"></label><button id="unlock">Открыть мою карту</button><div id="issued" hidden><p>Сохраните этот ключ в менеджере паролей. Он понадобится для следующего входа.</p><output id="issuedKey"></output><button id="accept">Я сохранил ключ</button></div></section><button id="lock" hidden>Закрыть мою карту</button><section id="book" hidden><div class="hero"><h1>Записаться на приём</h1><p>Выберите услугу и врача, чтобы увидеть свободное время.</p></div>
+<p id="news"></p><div class="grid"><form id="booking" novalidate><h2 id="mode">Данные визита</h2>
+<label>Услуга<select id="service"></select></label><label>Врач<select id="dentist"></select></label>
+<label>Дата визита<input id="day" type="date"></label><small>Время указано по Еревану.</small>
+<fieldset><legend>Время приёма</legend><p id="load" role="status"></p><div id="slots"></div></fieldset>
+<div id="contact"><label>Имя<input id="patient" maxlength="70" autocomplete="given-name"></label><label>Телефон<input id="phone" type="tel" autocomplete="tel" maxlength="22"></label></div>
+<button class="primary" id="save" disabled>Подтвердить запись</button><button id="stopMove" type="button" hidden>Отменить перенос</button></form>
+<aside><h2>Перед визитом</h2><p id="advice"></p><p id="duration"></p><hr><h2>Обратный звонок</h2><p>Не нашли удобное время? Оставьте номер для обратного звонка.</p><form id="wait" novalidate><label>Телефон<input type="tel" id="waitPhone" maxlength="22"></label><button>Заказать звонок</button></form></aside></div></section>
+<section id="mine" hidden><h1>Мои визиты</h1><article><h2>Моя карта пациента</h2><p>Покажите код сотруднику для проверки времени визита и бонусов.</p><img id="cardQR" alt="Личная карта пациента" width="200" height="200"></article><div id="visits"></div><h2>Мои бонусы</h2><p>Учитываются только завершённые визиты, подтверждённые клиникой.</p><div id="rewards"></div>
+<details><summary>Мой ключ доступа</summary><p>Сохраните ключ в надёжном месте для доступа к своим визитам с другого устройства.</p><button id="reveal">Показать ключ</button><output id="key"></output><button id="logout">Отключить устройство</button></details></section>
+<section id="help" hidden><h1>Помощник пациента</h1><p>Спросите о свободном времени, подготовке или работе клиники.</p><form id="ask" novalidate><label>Ваш вопрос<input id="question" maxlength="240"></label><button>Получить ответ</button></form><p id="answer" role="status"></p><div id="faq"></div></section>
+
+</main><footer>Fern Dental</footer><script src="qrcode.js"></script><script src="endpoint.js"></script><script type="module" src="clinic.mjs"></script></body></html>
