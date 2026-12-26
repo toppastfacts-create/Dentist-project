@@ -33,9 +33,9 @@ function install(){
  if(!key){key=Utilities.getUuid()+Utilities.getUuid();props.setProperty('SYNC_SECRET',key);}
  const fingerprint=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
  ss.getSheetByName('Վիճակ').getRange('B2').setValue(fingerprint);
- onOpen();syncNow();installReport();
+ onOpen();syncNow();installReport();setupActions(ss,props);
 }
-function syncEdit(e){if(Object.keys(tabs).includes(e.range.getSheet().getName()) && e.range.getSheet().getName()!=='Վիճակ')syncNow();}
+function syncEdit(e){if(e.range.getSheet().getName()==="Записи"){changeVisit(e);return;}if(Object.keys(tabs).includes(e.range.getSheet().getName()) && e.range.getSheet().getName()!=='Վիճակ')syncNow();}
 function syncNow(){
  const lock=LockService.getScriptLock(); if(!lock.tryLock(1000))return;
  try{
@@ -82,7 +82,8 @@ function refreshReport(){
   if(response.getResponseCode()!==200){sh.getRange('A1').setValue('Не удалось обновить список. Код '+response.getResponseCode());return;}
   const states={booked:'Запланирован',cancelled:'Отменён',done:'Завершён'};
   const rows=[['Дата','Время (Ереван)','Врач','Статус']];
-  for(const v of JSON.parse(response.getContentText()).visits){
+  const visits=JSON.parse(response.getContentText()).visits;visitOptions(sh,visits);
+  for(const v of visits){
    const time=String(Math.floor(v.start/60)).padStart(2,'0')+':'+String(v.start%60).padStart(2,'0');
    rows.push([v.day,time,v.dentist_label==='Բժիշկ Անի'?'Доктор Ани':"'"+v.dentist_label,states[v.status]]);
   }
@@ -93,4 +94,52 @@ function refreshReport(){
   sh.getRange('A1').setValue('Обновлено: '+Utilities.formatDate(new Date(),'Asia/Yerevan','dd.MM.yyyy HH:mm')+' (Ереван)');
   sh.getRange('A2:D2').setFontWeight('bold').setBackground('#dcebdc');sh.setFrozenRows(2);sh.autoResizeColumns(1,4);
  }finally{lock.releaseLock();}
+}
+
+function setupActions(ss,p){
+ const sh=ss.getSheetByName('Записи');
+ const admin=Session.getEffectiveUser();
+ const guard=sh.getRange('G:J').protect().setDescription('Управление визитами');
+ guard.addEditor(admin);guard.removeEditors(guard.getEditors().filter(e=>e.getEmail()!==admin.getEmail()));
+ if(guard.canDomainEdit())guard.setDomainEdit(false);
+ p.setProperty('ACTION_SHEET',String(sh.getSheetId()));
+ let key=p.getProperty('ACTION_KEY');
+ if(!key){key=Utilities.getUuid()+Utilities.getUuid();p.setProperty('ACTION_KEY',key);}
+ const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
+ ss.getSheetByName('Վիճակ').getRange('B4').setValue(digest);
+ sh.getRange('G1:G6').setValues([['Управление визитом'],['Выберите визит'],['Новая дата (ДД.ММ.ГГГГ)'],['Новое время (ЧЧ:ММ)'],['Выполнить действие'],['Результат']]);
+ sh.getRange('H2:H5').setNumberFormat('@');
+ sh.getRange('H5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Перенести','Отменить визит']).setAllowInvalid(false).build());
+ sh.autoResizeColumn(7);sh.setColumnWidth(8,360);
+}
+function visitOptions(sh,visits){
+ const choices=visits.filter(v=>v.status==='booked').map(v=>v.day+' '+String(Math.floor(v.start/60)).padStart(2,'0')+':'+String(v.start%60).padStart(2,'0')+' · '+v.dentist_label+' · '+v.id+'@'+v.revision);
+ const last=sh.getLastRow();
+ if(last>1)sh.getRange(2,10,last-1,1).clearContent();
+ if(choices.length)sh.getRange(2,10,choices.length,1).setValues(choices.map(x=>[x]));
+ sh.hideColumns(10);
+ sh.getRange('H2').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(sh.getRange(2,10,Math.max(1,choices.length),1),true).setAllowInvalid(false).build());
+}
+function changeVisit(e){
+ const sh=e.range.getSheet(),p=PropertiesService.getScriptProperties();
+ if(String(sh.getSheetId())!==p.getProperty('ACTION_SHEET')||e.range.getA1Notation()!=='H5'||!['Перенести','Отменить визит'].includes(e.value))return;
+ const [choice,rawDay,time,action]=sh.getRange('H2:H5').getDisplayValues().flat();
+ if(action!==e.value)return;
+ const day=rawDay.split('.').length===3?rawDay.split('.').reverse().join('-'):rawDay;
+ const match=/([a-f0-9-]{36})@(\d+)$/.exec(choice);
+ sh.getRange('H5').clearContent();
+ const result=sh.getRange('H6');
+ if(!match){result.setValue('Выберите визит в списке.');return;}
+ const body={id:match[1],revision:Number(match[2]),action:action==='Перенести'?'move':'cancel'};
+ if(body.action==='move'){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)){result.setValue('Введите дату и время ЧЧ:ММ.');return;}
+  const [h,m]=time.split(':').map(Number);body.day=day;body.start=h*60+m;
+ }
+ const url=p.getProperty('API_URL').replace(/\/$/,'')+'/sheet/change';
+ const res=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+p.getProperty('ACTION_KEY')},payload:JSON.stringify(body),followRedirects:false,muteHttpExceptions:true});
+ if(res.getResponseCode()===200){
+  sh.getRange('H2:H4').clearContent();
+  result.setValue(body.action==='move'?'Визит перенесён: '+day+' '+time:'Визит отменён.');
+ }else result.setValue('Изменение не выполнено. Проверьте смену врача в «Ժամեր», свободное время и выбранную запись.');
+ refreshReport();
 }

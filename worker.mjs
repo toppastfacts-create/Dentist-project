@@ -62,7 +62,7 @@ async function route(req,env,url) {
  if(path==='/sync' && (!env.SYNC_FINGERPRINT || (await hash(token))!==env.SYNC_FINGERPRINT)) fail(403,'access');
  if(path==='/sheet/appointments' && !post){
    if(!env.REPORT_FINGERPRINT || !token || await hash(token)!==env.REPORT_FINGERPRINT)fail(403,'access');
-   return {visits:await rows("SELECT day,start,dentist_label,status FROM visits WHERE day>=date('now','+4 hours','-30 days') ORDER BY day,start,dentist_label,id")};
+   return {visits:await rows("SELECT id,revision,day,start,dentist_label,status FROM visits WHERE day>=date('now','+4 hours','-30 days') ORDER BY day,start,dentist_label,id")};
  }
  const staffKeys=JSON.parse(env.STAFF_KEYS||'{}');
  if(env.ADMIN_RECOVERY_KEY)staffKeys['clinic-admin']=env.ADMIN_RECOVERY_KEY;
@@ -106,6 +106,20 @@ async function route(req,env,url) {
      if(length>sizeLimit){await reader.cancel();fail(413,'invalid');} raw+=decoder.decode(value,{stream:true});}
    try { b=JSON.parse(raw+decoder.decode()); } catch { fail(400,'invalid'); }
    need(b && typeof b==='object');
+ }
+ if(path==='/sheet/change' && post){
+   if(!env.SHEET_ACTION_FINGERPRINT || !token || await hash(token)!==env.SHEET_ACTION_FINGERPRINT)fail(403,'access');
+   need(UUID.test(b.id)&&int(b.revision,1,1000000));
+   if(b.action==='cancel'){
+     const changed=await query("UPDATE visits SET status='cancelled',revision=revision+1 WHERE id=? AND revision=? AND status='booked' AND unixepoch(day)+start*60-14400>unixepoch('now') RETURNING id",b.id,b.revision).first();
+     if(!changed)fail(409,'stale');
+   }else{
+     need(b.action==='move'&&validDay(b.day)&&int(b.start,0,1439));
+     const v=await query("SELECT owner,dentist,service FROM visits WHERE id=? AND revision=? AND status='booked'",b.id,b.revision).first();
+     if(!v)fail(409,'stale');
+     if(!await query(moveSQL,b.day,1,v.dentist,v.service,b.id,b.start,v.owner,b.revision).first())fail(409,'unavailable');
+   }
+   return {ok:true};
  }
  if(path==='/sync' && post) {
    validateConfig(b.config); need(Number.isSafeInteger(b.version)&&b.version>0);

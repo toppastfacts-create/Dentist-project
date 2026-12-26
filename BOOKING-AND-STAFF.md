@@ -22,6 +22,14 @@ Cloudflare D1 stores appointments. Use the protected staff dashboard and select 
 
 ## Appointment report and admin recovery
 
-Open «Записи» in the private spreadsheet to see date, time, dentist and status. The report refreshes every five minutes and covers upcoming visits and the last 30 days. Edit working hours in «Ժամեր». Manage individual appointments in the app. Keep the clinic number empty.
+Open «Записи» in the private spreadsheet to see date, time, dentist and status. The report refreshes every five minutes and covers upcoming visits and the last 30 days. Edit working hours in «Ժամեր». Use the controls below to manage appointments in the sheet. Keep the clinic number empty.
 
 For staging, set the Apps Script API_URL property to your Worker origin. After install(), copy the report fingerprint from Վիճակ!B3 into the Worker secret REPORT_FINGERPRINT. The separate report credential lives in Script Properties. Generate a separate high-entropy staff recovery key and store it as the Worker secret ADMIN_RECOVERY_KEY. The staff member can paste it into «Ключ сотрудника» on another device to open a 30-day session. Store the key in a private password manager.
+
+
+## Reschedule or cancel in «Записи»
+
+1. In H2 select the booked visit. Its date and time identify the current booking.
+2. For a move, enter the target date in H3 (DD.MM.YYYY or YYYY-MM-DD) and the Yerevan time in H4 (HH:MM). Choose «Перенести» in H5. For cancellation, choose «Отменить визит» in H5.
+3. Read H6 for the result. Typing in H6 only edits the displayed message. A successful move says «Визит перенесён». Check the new appointment date in the staff dashboard.
+4. If the move fails, check «Ժամեր» for a shift with the dentist code and weekday, then check the patient page for a free slot. A weekday row without a dentist code is ignored. Completing that row creates a recurring shift. A failed move preserves the original appointment.
