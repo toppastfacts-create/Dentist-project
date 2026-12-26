@@ -48,7 +48,7 @@ function syncNow(){
    const config={
     dentists:rows('Բժիշկներ').map(([id,name])=>({id,name})),
     services:rows('Ծառայություններ').map(([id,name,m,b,advice])=>({id,name,minutes:number(m),buffer:number(b),advice})),
-    shifts:rows('Ժամեր').filter(r=>r[0]).map(([dentist,n,s,e])=>{const day=number(n);if(day<1||day>7)throw Error();return {dentist,weekday:day%7,start:minute(s),end:minute(e)};}),
+    shifts:rows('Ժամեր').filter(r=>r[0]).map(([dentist,n,s,e])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(n))return {dentist,weekday:n,start:minute(s),end:minute(e)};const day=number(n);if(day<1||day>7)throw Error();return {dentist,weekday:day%7,start:minute(s),end:minute(e)};}),
     blocks:rows('Փակումներ').map(([dentist,day,s,e])=>({dentist,day,start:minute(s),end:minute(e)})),
     announcements:rows('Լուրեր').map(r=>r[0]),faq:rows('Հարցեր').map(([question,answer])=>({question,answer})),phone:''
    };

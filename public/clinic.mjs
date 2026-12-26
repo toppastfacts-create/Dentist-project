@@ -66,7 +66,7 @@ async function loadSlots(reset=true){
  }
  const weekday=new Date(day+'T12:00:00Z').getUTCDay();
  const ticks=new Set();
- for(const shift of config.shifts.filter(h=>h.dentist===$('dentist').value&&h.weekday===weekday)){
+ for(const shift of config.shifts.filter(h=>h.dentist===$('dentist').value&&(h.weekday===weekday||h.weekday===day))){
   for(let t=Math.ceil(shift.start/15)*15;t+s.minutes+s.buffer<=shift.end;t+=15)ticks.add(t);
  }
  const unavailable=[...ticks].filter(t=>!today.some(x=>x.start===t)).map(t=>{const b=text('button',clock(t)+' · Недоступно');b.disabled=true;return b;});
@@ -116,7 +116,7 @@ $('ask').onsubmit=guard(()=>{
  else if(/бол|отёк|отек|опух/i.test(q))a='При сильной боли или отёке свяжитесь со стоматологом сегодня.'+tel+' Если трудно дышать или глотать, обратитесь за экстренной помощью.';
  else if(/работ|график/i.test(q)&&config){
   const days=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
-  a=config.shifts.filter(x=>x.dentist===$('dentist').value).map(x=>days[x.weekday]+': '+clock(x.start)+'–'+clock(x.end)).join('. ')||'Расписание врача пока не указано.';
+  a=config.shifts.filter(x=>x.dentist===$('dentist').value).map(x=>(days[x.weekday]??x.weekday)+': '+clock(x.start)+'–'+clock(x.end)).join('. ')||'Расписание врача пока не указано.';
  }
  else if(/перенос|перенести/i.test(q))a='В разделе «Мои визиты» нажмите «Перенести», выберите время и подтвердите.';
  else if(/отмен/i.test(q))a='В разделе «Мои визиты» выберите запись и подтвердите отмену.';

@@ -33,3 +33,5 @@ For staging, set the Apps Script API_URL property to your Worker origin. After i
 2. For a move, enter the target date in H3 (DD.MM.YYYY or YYYY-MM-DD) and the Yerevan time in H4 (HH:MM). Choose «Перенести» in H5. For cancellation, choose «Отменить визит» in H5.
 3. Read H6 for the result. Typing in H6 only edits the displayed message. A successful move says «Визит перенесён». Check the new appointment date in the staff dashboard.
 4. If the move fails, check «Ժամեր» for a shift with the dentist code and weekday, then check the patient page for a free slot. A weekday row without a dentist code is ignored. Completing that row creates a recurring shift. A failed move preserves the original appointment.
+
+For a one-time shift, enter the dentist code, the exact date as YYYY-MM-DD in the weekday column of Ժամեր, and the start and end times. Allow time for the service and its buffer. A dated shift opens only that date. Editing hours affects availability. Use the appointment controls to move a booked visit.

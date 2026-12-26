@@ -17,7 +17,7 @@ export function validateConfig(c) {
   }
   for(const s of c.services) need(int(s.minutes,5,240) && int(s.buffer,0,120) && hy(s.advice));
   const ids=new Set(c.dentists.map(x=>x.id));
-  for(const x of c.shifts) need(ids.has(x.dentist) && int(x.weekday,0,6) && span(x));
+  for(const x of c.shifts) need(ids.has(x.dentist) && (int(x.weekday,0,6) || validDay(x.weekday)) && span(x));
   for(const x of c.blocks) need((x.dentist==='*'||ids.has(x.dentist)) && validDay(x.day) && span(x));
   need(c.announcements.every(hy) && c.faq.every(f=>hy(f.question)&&hy(f.answer)));
   need(c.phone==='' || phoneOK(c.phone));
@@ -28,7 +28,7 @@ export const slotsSQL = `WITH RECURSIVE dates(day,n) AS (
 ), ticks(t) AS (SELECT 0 UNION ALL SELECT t+15 FROM ticks WHERE t<1425),
 options AS (
  SELECT DISTINCT day,t start,d.id dentist,p.id service,d.name dentist_label,p.name service_label,p.minutes,p.buffer
- FROM dates JOIN shifts h ON h.weekday=CAST(strftime('%w',day) AS INTEGER)
+ FROM dates JOIN shifts h ON (h.weekday=dates.day OR h.weekday=CAST(strftime('%w',dates.day) AS INTEGER))
  JOIN clinicians d ON d.id=h.dentist AND d.id=?3 JOIN procedures p ON p.id=?4
  JOIN ticks ON t>=h.start AND t+p.minutes+p.buffer<=h.end
  WHERE day BETWEEN date('now','+4 hours') AND date('now','+4 hours','+90 days')

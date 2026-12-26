@@ -35,6 +35,13 @@ test('two connections compete for overlapping visits including buffer; exactly o
  })));assert.deepEqual(result.sort(),[false,true]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+test('dated shift only admits its exact date',()=>{
+ const db=dbAt(),c=structuredClone(config);c.shifts[0].weekday=day;validateConfig(c);
+ db.prepare('UPDATE config SET data=?').run(JSON.stringify(c));assert(offer(db).includes(540));
+ const next=new Date(Date.parse(day)+7*86400000).toISOString().slice(0,10);
+ assert.deepEqual(db.prepare(slotsSQL+' SELECT start FROM options').all(bind([next,1,'ani','s',''])),[]);
+ db.close();
+});
 test('shift end, partial closure, changed service duration and failed reschedule',()=>{
  const db=dbAt();assert(offer(db).includes(675));assert(!offer(db).includes(690));
  assert(place(db,540,'old'));assert(place(db,600,'other'));
