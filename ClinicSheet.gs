@@ -107,7 +107,7 @@ function setupActions(ss,p){
  if(!key){key=Utilities.getUuid()+Utilities.getUuid();p.setProperty('ACTION_KEY',key);}
  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
  ss.getSheetByName('Վիճակ').getRange('B4').setValue(digest);
- sh.getRange('G1:G6').setValues([['Управление визитом'],['Выберите визит'],['Новая дата (ДД.ММ.ГГГГ)'],['Новое время (ЧЧ:ММ)'],['Выполнить действие'],['Результат']]);
+ sh.getRange('G1:G6').setValues([['Управление визитом'],['Выберите визит'],['Новая дата (ДД-ММ-ГГГГ)'],['Новое время (ЧЧ:ММ)'],['Выполнить действие'],['Результат']]);
  sh.getRange('H2:H5').setNumberFormat('@');
  sh.getRange('H5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Перенести','Отменить визит']).setAllowInvalid(false).build());
  sh.autoResizeColumn(7);sh.setColumnWidth(8,360);
@@ -125,7 +125,7 @@ function changeVisit(e){
  if(String(sh.getSheetId())!==p.getProperty('ACTION_SHEET')||e.range.getA1Notation()!=='H5'||!['Перенести','Отменить визит'].includes(e.value))return;
  const [choice,rawDay,time,action]=sh.getRange('H2:H5').getDisplayValues().flat();
  if(action!==e.value)return;
- const day=rawDay.split('.').length===3?rawDay.split('.').reverse().join('-'):rawDay;
+ const day=rawDay.trim().replace(/^(\d{2})[.-](\d{2})[.-](\d{4})$/, '$3-$2-$1');
  const match=/([a-f0-9-]{36})@(\d+)$/.exec(choice);
  sh.getRange('H5').clearContent();
  const result=sh.getRange('H6');

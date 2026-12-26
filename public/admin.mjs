@@ -4,7 +4,7 @@ const messages={invalid:'Проверьте введённые данные.',ac
 let config,chosen,move,sequence=0,view='book',pendingId,writing=false,latest=[],session=0;
 const note=t=>{$('notice').textContent=t;};
 const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const dateText=d=>new Intl.DateTimeFormat('ru-RU',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'}).format(new Date(d+'T12:00Z'));
+const dateText=d=>new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'}).format(new Date(d+'T12:00Z'));
 const dayPlus=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
 const text=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return e;};
 function button(s,click){const b=text('button',s);b.type='button';b.onclick=guard(click);return b;}

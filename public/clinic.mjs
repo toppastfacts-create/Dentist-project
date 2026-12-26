@@ -4,7 +4,7 @@ const messages={invalid:'Проверьте введённые данные.',ac
 let config,chosen,move,sequence=0,view='book',pendingId,writing=false,latest=[],session=0;
 const note=t=>{$('notice').textContent=t;};
 const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const dateText=d=>new Intl.DateTimeFormat('ru-RU',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'}).format(new Date(d+'T12:00Z'));
+const dateText=d=>new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'}).format(new Date(d+'T12:00Z'));
 const dayPlus=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10);
 const text=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return e;};
 function button(s,click){const b=text('button',s);b.type='button';b.onclick=guard(click);return b;}
@@ -88,14 +88,17 @@ $('booking').onsubmit=guard(async()=>{
 for(const id of ['service','dentist','day'])$(id).onchange=guard(()=>loadSlots());
 $('wait').onsubmit=guard(async()=>{const phone=$('waitPhone').value.trim();if(!phoneOK(phone)||!$('day').value)throw Error('invalid');await api('/callback',{personal:true,body:{phone,day:$('day').value}});note('Заявка на звонок принята.');$('waitPhone').value='';});
 const states={booked:'Запланирован',done:'Завершён',cancelled:'Отменён'};
-async function mine(){
+let renderedVisits='';
+async function mine(background=false){
  const ticket=++session;
- $('visits').textContent='Загружаем визиты…';$('rewards').replaceChildren();
+ if(background!==true){renderedVisits='';$('visits').textContent='Загружаем визиты…';$('rewards').replaceChildren();
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(patientKey()));
  const reference=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  const qr=qrcode(0,'M');qr.addData(location.origin+'/admin#card='+reference);qr.make();
  $('cardQR').src=qr.createDataURL(5,20);
+ }
  const d=await api('/mine',{personal:true});if(ticket!==session||view!=='mine')return;
+ const snapshot=JSON.stringify(d);if(background===true&&renderedVisits===snapshot)return;renderedVisits=snapshot;
  $('visits').replaceChildren(...d.visits.map(v=>{
   const card=text('article','');card.append(text('h2',ru(v.service_label)),text('p',dateText(v.day)+' · '+clock(v.start)+' · '+ru(v.dentist_label)),text('p',states[v.status]));
   if(v.status==='booked'&&Date.parse(v.day+'T'+clock(v.start)+':00+04:00')>Date.now()){
@@ -146,3 +149,4 @@ await guard(async()=>{await navigate();settings(localize(await api('/config')));
 setInterval(guard(async()=>{if(document.hidden)return;settings(localize(await api('/config')));if(activeKey&&view==='book'&&!writing)await loadSlots(false);}),5000);
 
 document.addEventListener('visibilitychange',guard(async()=>{if(activeKey&&!document.hidden&&view==='book')await loadSlots(false);}));
+setInterval(guard(async()=>{if(activeKey&&view==='mine'&&!document.hidden)await mine(true);}),15000);
