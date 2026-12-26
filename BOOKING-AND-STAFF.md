@@ -18,3 +18,10 @@
 ## Check that a booking reached the database
 
 Cloudflare D1 stores appointments. Use the protected staff dashboard and select the appointment date in Yerevan time. A new booking should appear on the next refresh. A cancellation updates its status and releases eligible times. The Google Sheet's «Վիճակ» timestamp records a clinic configuration sync. It does not track booking writes.
+
+
+## Appointment report and admin recovery
+
+Open «Записи» in the private spreadsheet to see date, time, dentist and status. The report refreshes every five minutes and covers upcoming visits and the last 30 days. Edit working hours in «Ժամեր». Manage individual appointments in the app. Keep the clinic number empty.
+
+For staging, set the Apps Script API_URL property to your Worker origin. After install(), copy the report fingerprint from Վիճակ!B3 into the Worker secret REPORT_FINGERPRINT. The separate report credential lives in Script Properties. Generate a separate high-entropy staff recovery key and store it as the Worker secret ADMIN_RECOVERY_KEY. The staff member can paste it into «Ключ сотрудника» on another device to open a 30-day session. Store the key in a private password manager.

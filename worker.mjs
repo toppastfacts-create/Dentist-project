@@ -60,6 +60,12 @@ async function route(req,env,url) {
  if(method!=='GET'&&!post) fail(405,'invalid');
  let actor;
  if(path==='/sync' && (!env.SYNC_FINGERPRINT || (await hash(token))!==env.SYNC_FINGERPRINT)) fail(403,'access');
+ if(path==='/sheet/appointments' && !post){
+   if(!env.REPORT_FINGERPRINT || !token || await hash(token)!==env.REPORT_FINGERPRINT)fail(403,'access');
+   return {visits:await rows("SELECT day,start,dentist_label,status FROM visits WHERE day>=date('now','+4 hours','-30 days') ORDER BY day,start,dentist_label,id")};
+ }
+ const staffKeys=JSON.parse(env.STAFF_KEYS||'{}');
+ if(env.ADMIN_RECOVERY_KEY)staffKeys['clinic-admin']=env.ADMIN_RECOVERY_KEY;
  const sessions = 'fern_staff';
  const device = (req.headers.get('Cookie') || '').match(/(?:^|; *)fern_staff=([a-f0-9]{64})(?:;|$)/)?.[1];
  const cookie = (value,age)=>sessions+'='+value+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age;
@@ -75,15 +81,15 @@ async function route(req,env,url) {
    return new Response(null,{status:204,headers:{'Set-Cookie':cookie('',0),'Cache-Control':'no-store'}});
  }
  if(path.startsWith('/staff/')) {
-   actor=Object.entries(JSON.parse(env.STAFF_KEYS||'{}')).find(([id,key])=>id && token.length>=32 && token===key)?.[0];
+   actor=Object.entries(staffKeys).find(([id,key])=>id && token.length>=32 && token===key)?.[0];
    if(!actor && device){
      const row=await query("SELECT actor FROM staff_devices WHERE digest=? AND kind='session' AND expires>unixepoch()",await hash(device)).first();
-     if(row && Object.hasOwn(JSON.parse(env.STAFF_KEYS||'{}'),row.actor))actor=row.actor;
+     if(row && Object.hasOwn(staffKeys,row.actor))actor=row.actor;
    }
    if(!actor) fail(403,'access');
  }
  if(path==='/staff/remember' && post){
-   if(!actor || !token || JSON.parse(env.STAFF_KEYS||'{}')[actor]!==token)fail(403,'access');
+   if(!actor || !token || staffKeys[actor]!==token)fail(403,'access');
    const fresh=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
    await query("INSERT INTO staff_devices VALUES(?,?,'session',unixepoch()+2592000)",await hash(fresh),actor).run();
    return new Response(null,{status:204,headers:{'Set-Cookie':cookie(fresh,2592000),'Cache-Control':'no-store'}});

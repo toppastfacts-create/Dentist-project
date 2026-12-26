@@ -33,7 +33,7 @@ function install(){
  if(!key){key=Utilities.getUuid()+Utilities.getUuid();props.setProperty('SYNC_SECRET',key);}
  const fingerprint=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
  ss.getSheetByName('Վիճակ').getRange('B2').setValue(fingerprint);
- onOpen();syncNow();
+ onOpen();syncNow();installReport();
 }
 function syncEdit(e){if(Object.keys(tabs).includes(e.range.getSheet().getName()) && e.range.getSheet().getName()!=='Վիճակ')syncNow();}
 function syncNow(){
@@ -60,5 +60,37 @@ function syncNow(){
    if(result.getResponseCode()!==200)throw Error();
    p.setProperty('LAST_OK',sig);status.setValue('Թարմացված է · '+new Date().toISOString());
   }catch(e){status.setValue('Չհաջողվեց համաժամացնել։ Ստուգեք ժամերը, հեռախոսը և լրացված տողերը։ Նախորդ կարգավորումները պահպանվել են։');}
+ }finally{lock.releaseLock();}
+}
+
+function installReport(){
+ const p=PropertiesService.getScriptProperties(),ss=SpreadsheetApp.openById(p.getProperty('SHEET_ID'));
+ let key=p.getProperty('REPORT_SECRET');
+ if(!key){key=Utilities.getUuid()+Utilities.getUuid();p.setProperty('REPORT_SECRET',key);}
+ const fingerprint=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,key).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
+ ss.getSheetByName('Վիճակ').getRange('B3').setValue(fingerprint);
+ if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='refreshReport'))ScriptApp.newTrigger('refreshReport').timeBased().everyMinutes(5).create();
+ refreshReport();
+}
+function refreshReport(){
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;
+ try{
+  const p=PropertiesService.getScriptProperties(),ss=SpreadsheetApp.openById(p.getProperty('SHEET_ID'));
+  const sh=ss.getSheetByName('Записи')||ss.insertSheet('Записи');
+  const url=p.getProperty('API_URL').replace(/\/$/,'')+'/sheet/appointments';
+  const response=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+p.getProperty('REPORT_SECRET')},muteHttpExceptions:true,followRedirects:false});
+  if(response.getResponseCode()!==200){sh.getRange('A1').setValue('Не удалось обновить список. Код '+response.getResponseCode());return;}
+  const states={booked:'Запланирован',cancelled:'Отменён',done:'Завершён'};
+  const rows=[['Дата','Время (Ереван)','Врач','Статус']];
+  for(const v of JSON.parse(response.getContentText()).visits){
+   const time=String(Math.floor(v.start/60)).padStart(2,'0')+':'+String(v.start%60).padStart(2,'0');
+   rows.push([v.day,time,v.dentist_label==='Բժիշկ Անի'?'Доктор Ани':"'"+v.dentist_label,states[v.status]]);
+  }
+  const last=sh.getLastRow();
+  if(rows.length+1>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),rows.length+1-sh.getMaxRows());
+  sh.getRange(2,1,rows.length,4).setNumberFormat('@').setValues(rows);
+  if(last>rows.length+1)sh.getRange(rows.length+2,1,last-rows.length-1,4).clearContent();
+  sh.getRange('A1').setValue('Обновлено: '+Utilities.formatDate(new Date(),'Asia/Yerevan','dd.MM.yyyy HH:mm')+' (Ереван)');
+  sh.getRange('A2:D2').setFontWeight('bold').setBackground('#dcebdc');sh.setFrozenRows(2);sh.autoResizeColumns(1,4);
  }finally{lock.releaseLock();}
 }

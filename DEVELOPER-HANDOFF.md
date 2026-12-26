@@ -57,3 +57,10 @@ Public assets use UTF-8. public/ru.mjs translates the current Armenian sheet ent
 The visible booking page refreshes available starts every five seconds and when reopened. Each booking write independently checks conflicts with D1. A cancelled visit returns its slot to the available list when other scheduling constraints permit.
 
 Verification included a live fictional booking, refusal of an overlapping booking, staff-only card lookup, zero bonuses for an unconfirmed visit, cancellation and release of the time. The local test suite also covers buffers and both confirmed-visit loyalty rules.
+
+
+## Appointment report and admin recovery
+
+Open «Записи» in the private spreadsheet to see date, time, dentist and status. The report refreshes every five minutes and covers upcoming visits and the last 30 days. Edit working hours in «Ժամեր». Manage individual appointments in the app. Keep the clinic number empty.
+
+For staging, set the Apps Script API_URL property to your Worker origin. After install(), copy the report fingerprint from Վիճակ!B3 into the Worker secret REPORT_FINGERPRINT. The separate report credential lives in Script Properties. Generate a separate high-entropy staff recovery key and store it as the Worker secret ADMIN_RECOVERY_KEY. The staff member can paste it into «Ключ сотрудника» on another device to open a 30-day session. Store the key in a private password manager.
