@@ -82,6 +82,12 @@ async function route(req,env,url) {
    }
    if(!actor) fail(403,'access');
  }
+ if(path==='/staff/remember' && post){
+   if(!actor || !token || JSON.parse(env.STAFF_KEYS||'{}')[actor]!==token)fail(403,'access');
+   const fresh=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+   await query("INSERT INTO staff_devices VALUES(?,?,'session',unixepoch()+2592000)",await hash(fresh),actor).run();
+   return new Response(null,{status:204,headers:{'Set-Cookie':cookie(fresh,2592000),'Cache-Control':'no-store'}});
+ }
  if(post && path!=='/sync' && !(await env.LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'local'})).success) fail(429,'busy');
  let b={};
  if(post) {
@@ -106,11 +112,12 @@ async function route(req,env,url) {
  }
  if(path==='/staff/card' && !post){
    const ref=url.searchParams.get('ref');need(/^[a-f0-9]{64}$/.test(ref||''));
-   return {visits:await rows('SELECT day,start,service_label,dentist_label,status FROM visits WHERE owner=? ORDER BY day DESC,start LIMIT 100',ref),loyalty:await query(loyaltySQL,ref,dateNow()).first()};
+   return {visits:await rows('SELECT name,day,start,service_label,dentist_label,status FROM visits WHERE owner=? ORDER BY day DESC,start LIMIT 100',ref),loyalty:await query(loyaltySQL,ref,dateNow()).first()};
  }
  if(path==='/staff/day' && !post) {
    const day=url.searchParams.get('day'); need(validDay(day));
    return {visits:await rows('SELECT id,name,phone,day,start,minutes,service_label,dentist_label,status,child,revision FROM visits WHERE day=? ORDER BY start',day),
+    upcoming:await rows("SELECT name,day,start FROM visits WHERE status='booked' AND day>? ORDER BY day,start,id LIMIT 30",dateNow()),
     callbacks:await rows('SELECT id,phone,day FROM callbacks WHERE closed=0 ORDER BY created LIMIT 100')};
  }
  if(path==='/staff/confirm' && post) {

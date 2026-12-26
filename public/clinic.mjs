@@ -18,7 +18,7 @@ function lockCard(){
  $('cardQR').removeAttribute('src');$('issued').hidden=true;endMove();
 }
 $('newCard').onclick=()=>{issuedKey=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');$('issuedKey').textContent=issuedKey;$('issued').hidden=false;};
-$('accept').onclick=guard(async()=>{const key=issuedKey;if(!key)return;lockCard();activeKey=key;await navigate();});
+$('accept').onclick=guard(async()=>{const key=issuedKey;if(!key)return;lockCard();activeKey=key;history.replaceState(null,'','#book');await navigate();});
 $('unlock').onclick=guard(async()=>{const key=$('loginKey').value.trim();if(!/^[a-f0-9]{64}$/.test(key))throw Error('invalid');lockCard();activeKey=key;await navigate();});
 $('lock').onclick=guard(async()=>{lockCard();await navigate();});
 window.addEventListener('pagehide',lockCard);

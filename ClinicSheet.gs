@@ -43,12 +43,12 @@ function syncNow(){
   const status=ss.getSheetByName('Վիճակ').getRange('A2');
   try{
    function rows(name){return ss.getSheetByName(name).getDataRange().getDisplayValues().slice(1).filter(r=>r.some(v=>v.trim())).map(r=>r.map(v=>v.trim()));}
-   function minute(v){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v))throw Error(); const a=v.split(':');return Number(a[0])*60+Number(a[1]);}
+   function minute(v){if(!/^(?:[01]?\d|2[0-3]):[0-5]\d$|^24:00$/.test(v))throw Error(); const a=v.split(':');return Number(a[0])*60+Number(a[1]);}
    function number(v){if(!/^\d+$/.test(v))throw Error(); return Number(v);}
    const config={
     dentists:rows('Բժիշկներ').map(([id,name])=>({id,name})),
     services:rows('Ծառայություններ').map(([id,name,m,b,advice])=>({id,name,minutes:number(m),buffer:number(b),advice})),
-    shifts:rows('Ժամեր').map(([dentist,n,s,e])=>{const day=number(n);if(day<1||day>7)throw Error();return {dentist,weekday:day%7,start:minute(s),end:minute(e)};}),
+    shifts:rows('Ժամեր').filter(r=>r[0]).map(([dentist,n,s,e])=>{const day=number(n);if(day<1||day>7)throw Error();return {dentist,weekday:day%7,start:minute(s),end:minute(e)};}),
     blocks:rows('Փակումներ').map(([dentist,day,s,e])=>({dentist,day,start:minute(s),end:minute(e)})),
     announcements:rows('Լուրեր').map(r=>r[0]),faq:rows('Հարցեր').map(([question,answer])=>({question,answer})),phone:''
    };
